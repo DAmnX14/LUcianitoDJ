@@ -368,7 +368,7 @@ radio.close();
 // ---------------------------------------------------------------- informe
 results.sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
 const passed = results.filter((r) => r.pass).length;
-let md = `# Informe de pruebas – DJ VIRTUAL IA\n\nFecha: ${new Date().toISOString()}  \nNavegador: Chromium headless (Web Audio real, WebGL por software)  \nResultado: **${passed}/${results.length} aprobadas**\n\n`;
+let md = `# Informe de pruebas – DJ LUcianito\n\nFecha: ${new Date().toISOString()}  \nNavegador: Chromium headless (Web Audio real, WebGL por software)  \nResultado: **${passed}/${results.length} aprobadas**\n\n`;
 for (const r of results) md += `## ${r.pass ? '✅' : '❌'} ${r.id}. ${r.name}\n\n\`\`\`json\n${JSON.stringify(r.details, null, 2)}\n\`\`\`\n\n`;
 fs.writeFileSync(path.resolve('tests/e2e/report.md'), md);
 fs.writeFileSync(path.resolve('tests/e2e/report.json'), JSON.stringify(results, null, 2));

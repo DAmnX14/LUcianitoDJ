@@ -21,6 +21,10 @@ export function startMockRadio(port) {
       const name = u.searchParams.get('name');
       return res.end(JSON.stringify(name ? stations.filter((s) => s.name.toLowerCase().includes(name.toLowerCase())) : stations));
     }
+    if (u.pathname === '/yt/iframe_api.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript', 'Access-Control-Allow-Origin': '*' });
+      return res.end(fs.readFileSync(path.resolve('tests/e2e/mock-youtube.js')));
+    }
     if (u.pathname.startsWith('/json/url/')) { res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }); return res.end('{}'); }
     if (u.pathname === '/stream/cors' || u.pathname === '/stream/nocors') {
       const h = { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-cache' };

@@ -11,9 +11,12 @@ function Toggle({ label, checked, onChange, testid }) {
 }
 
 export default function Controls({ s, onRadio }) {
-  const radio = s.sourceMode === 'radio';
-  const idle = !radio && s.mode === 'idle';
+  const src = s.sourceMode;
+  const radio = src === 'radio';
+  const yt = src === 'youtube';
+  const idle = src === 'local' && s.mode === 'idle';
   const noTracks = s.tracks.length === 0;
+  const paused = radio ? s.radio.state === 'paused' : yt ? s.youtube.state === 'paused' : s.mode === 'paused';
   return (
     <div className="controls">
       {idle ? (
@@ -23,17 +26,17 @@ export default function Controls({ s, onRadio }) {
             <small>MODO FIESTA · mezcla automática sin parar</small>
           </button>
           {noTracks && (
-            <button className="btn-radio-alt" onClick={onRadio}>📻 ¿Sin canciones? ESCUCHAR RADIO ONLINE</button>
+            <button className="btn-radio-alt" onClick={onRadio}>📻 ¿Sin canciones? RADIO ONLINE o YOUTUBE</button>
           )}
         </div>
       ) : (
         <div className="transport">
-          {(radio ? s.radio.state === 'paused' : s.mode === 'paused') ? (
+          {paused ? (
             <button className="btn" data-testid="resume" onClick={() => engine.resume()}>▶ Reproducir</button>
           ) : (
-            <button className="btn" data-testid="pause" onClick={() => engine.pause()} disabled={!radio && s.mode === 'waiting'}>⏸ Pausar</button>
+            <button className="btn" data-testid="pause" onClick={() => engine.pause()} disabled={src === 'local' && s.mode === 'waiting'}>⏸ Pausar</button>
           )}
-          {!radio && <button className="btn" data-testid="skip" onClick={() => engine.skip()} disabled={!s.skipAvailable || !s.next}>⏭ Siguiente</button>}
+          {!radio && <button className="btn" data-testid="skip" onClick={() => engine.skip()} disabled={!s.skipAvailable || (!yt && !s.next)}>⏭ Siguiente</button>}
           <button className="btn danger" data-testid="stop" onClick={() => engine.stop()}>⏹ Detener</button>
         </div>
       )}

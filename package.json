@@ -1,5 +1,5 @@
 {
-  "name": "dj-virtual-ia",
+  "name": "dj-lucianito",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -11,7 +11,8 @@
     "gen:tracks": "node tests/gen-tracks.mjs",
     "test:e2e": "node tests/e2e/run.mjs",
     "pretest:e2e": "node tests/gen-tracks.mjs && ffmpeg -y -loglevel error -i \"tests/fixtures/tracks/03 Sinton\u00eda Sur - Fiesta en la Terraza.wav\" -b:a 128k tests/fixtures/radio-stream.mp3 && vite build",
-    "pretest": "node -e \"require('fs').existsSync('tests/fixtures/tracks/manifest.json')||process.exit(1)\" || node tests/gen-tracks.mjs"
+    "pretest": "node -e \"require('fs').existsSync('tests/fixtures/tracks/manifest.json')||process.exit(1)\" || node tests/gen-tracks.mjs",
+    "test:youtube": "vite build && node tests/e2e/youtube.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",

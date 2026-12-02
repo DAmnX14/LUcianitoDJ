@@ -13,6 +13,7 @@ import { createTicker } from './ticker.js';
 import { LiveBeatTracker } from './liveBeat.js';
 import { RadioPlayer } from './radio.js';
 import { isAudioFile } from './metadata.js';
+import { YouTubeDJ } from '../youtube/YouTubeDJ.js';
 
 const LOOKAHEAD = 2.5; // s antes del inicio de una transición en que se programa en Web Audio
 const LOCK_WINDOW = 20; // s: dentro de esta ventana ya no se cambia la pista siguiente
@@ -63,6 +64,13 @@ export class MixEngine {
     this.lastEmit = 0;
 
     this.analyzer = new Analyzer({ onUpdate: (t) => this.onTrackUpdate(t) });
+    this.yt = new YouTubeDJ({
+      onChange: () => this.emit(),
+      onEvent: (type, d) => {
+        this.addLog('yt_' + type, d);
+        if (type === 'error') this.notify(`Se omitió un video de YouTube: ${d.msg}`, 'warn');
+      },
+    });
   }
 
   // ------------------------------------------------------------ suscripción (React)
@@ -201,6 +209,7 @@ export class MixEngine {
   async start() {
     this.ensureContext();
     if (this.sourceMode === 'radio') this.stopRadio();
+    if (this.sourceMode === 'youtube') this.stopYouTube();
     if (this.mode === 'paused') return this.resume();
     if (this.mode === 'playing' || this.mode === 'waiting') return;
     await this.ctx.resume().catch(() => {});
@@ -217,6 +226,7 @@ export class MixEngine {
 
   async pause() {
     if (this.sourceMode === 'radio') { this.radio?.pause(); this.emit(); return; }
+    if (this.sourceMode === 'youtube') { this.yt.pause(); return; }
     if (this.mode !== 'playing') return;
     this.mode = 'paused';
     this.addLog('pause');
@@ -226,6 +236,7 @@ export class MixEngine {
 
   async resume() {
     if (this.sourceMode === 'radio') { await this.radio?.resume(); this.emit(); return; }
+    if (this.sourceMode === 'youtube') { this.yt.resume(); return; }
     if (this.mode !== 'paused') return;
     await this.ctx.resume();
     this.mode = 'playing';
@@ -235,6 +246,7 @@ export class MixEngine {
 
   async stop() {
     if (this.sourceMode === 'radio') { this.stopRadio(); return; }
+    if (this.sourceMode === 'youtube') { this.stopYouTube(); return; }
     if (!this.ctx || this.mode === 'idle') return;
     const wasPaused = this.mode === 'paused';
     this.mode = 'idle';
@@ -264,6 +276,7 @@ export class MixEngine {
   }
 
   skip() {
+    if (this.sourceMode === 'youtube') return this.yt.skip();
     if (this.mode !== 'playing' || this.sourceMode !== 'local') return false;
     if (this.transition) return false; // ya está mezclando
     if (this.pending?.executed) return false;
@@ -279,6 +292,7 @@ export class MixEngine {
     this.prefs.volume = v;
     if (this.vol) this.vol.gain.setTargetAtTime(v * v, this.ctx.currentTime, 0.03);
     this.radio?.setVolume(v);
+    this.yt.setVolume(v);
     this.emit();
   }
 
@@ -286,7 +300,8 @@ export class MixEngine {
     this.prefs[key] = value;
     if (key === 'volume') return this.setVolume(value);
     if (['autoMix', 'trackLength'].includes(key) && this.next && !this.isLocked()) this.planNext(this.skipRequested ? 'skip' : 'auto');
-    if (key === 'smartShuffle') this.scheduleReconsider(0);
+    if (key === 'smartShuffle') { this.scheduleReconsider(0); this.yt.shuffle = value; }
+    if (key === 'autoMix') this.yt.fadeLen = value ? 8 : 1.5;
     this.emit();
   }
 
@@ -713,6 +728,7 @@ export class MixEngine {
   async playRadio(station) {
     this.ensureContext();
     await this.ctx.resume().catch(() => {});
+    if (this.sourceMode === 'youtube') this.stopYouTube();
     if (this.mode !== 'idle') await this.stop();
     this.sourceMode = 'radio';
     this.liveBeat.reset();
@@ -733,11 +749,56 @@ export class MixEngine {
     this.emit();
   }
 
+  // ------------------------------------------------------------ YouTube
+  async startYouTube() {
+    if (this.sourceMode === 'radio') this.stopRadio();
+    if (this.sourceMode === 'local' && this.mode !== 'idle') await this.stop();
+    this.sourceMode = 'youtube';
+    this.yt.shuffle = this.prefs.smartShuffle;
+    this.yt.fadeLen = this.prefs.autoMix ? 8 : 1.5;
+    this.yt.setVolume(this.prefs.volume);
+    this.emit();
+    try {
+      await this.yt.start();
+      this.hasPlayed = true;
+      this.addLog('ytStart');
+    } catch (e) {
+      this.sourceMode = 'local';
+      this.emit();
+      throw e;
+    }
+  }
+
+  stopYouTube() {
+    this.yt.stop();
+    this.sourceMode = 'local';
+    this.emit();
+  }
+
   // ------------------------------------------------------------ visual / avatar
   /** Llamado en cada frame por el avatar: niveles reales del audio + fase de beat */
   getVisual() {
     const ctx = this.ctx;
     const out = { mode: 'idle', beatPhase: 0, barPhase: 0, bpm: 0, intensity: 0, bass: 0, mixing: false, mixProgress: 0, celebrate: false, rateA: 1, rateB: 1, analyzed: true };
+    if (this.sourceMode === 'youtube') {
+      // Sin acceso al audio de YouTube (iframe de otro origen): ritmo genérico, mezcla durante el fundido
+      const y = this.yt;
+      out.analyzed = false;
+      const wall = performance.now() / 1000;
+      if (y.state === 'playing') {
+        out.mode = 'dance';
+        out.beatPhase = (wall / 0.5) % 1;
+        out.barPhase = (wall / 2) % 1;
+        out.bpm = 120;
+        out.intensity = 0.55;
+        if (y.fade?.start) { out.mode = 'mix'; out.mixing = true; out.mixProgress = y.fadeProgress || 0; }
+        else if (Date.now() < (y.celebrateUntil || 0)) { out.mode = 'celebrate'; out.celebrate = true; }
+        out.rateA = y.cur === 0 || y.fade?.start ? 1 : 0;
+        out.rateB = y.cur === 1 || y.fade?.start ? 1 : 0;
+      } else out.mode = y.state === 'loading' ? 'wait' : 'rest';
+      this.levels.intensity = out.intensity;
+      return out;
+    }
     if (!ctx) return out;
     const t = ctx.currentTime;
     // niveles medidos sobre la salida real
@@ -857,8 +918,9 @@ export class MixEngine {
       prefs: { ...this.prefs },
       stats: { ...this.stats, sessionMinutes: ctx && this.mode !== 'idle' ? (t - this.sessionStartCtx) / 60 : 0 },
       radio: { ...this.radioState, analyzed: !!this.radio?.analyzed },
+      youtube: this.yt.snapshot(),
       notices: [...this.notices],
-      skipAvailable: this.mode === 'playing' && !this.transition && !this.pending?.executed && this.sourceMode === 'local',
+      skipAvailable: this.sourceMode === 'youtube' ? this.yt.state === 'playing' && !this.yt.fade : this.mode === 'playing' && !this.transition && !this.pending?.executed && this.sourceMode === 'local',
     };
   }
 

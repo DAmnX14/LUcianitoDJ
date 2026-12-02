@@ -1,6 +1,6 @@
-# Informe de pruebas – DJ VIRTUAL IA
+# Informe de pruebas – DJ LUcianito
 
-Fecha: 2026-12-02T06:01:52.748Z  
+Fecha: 2026-12-02T06:39:15.948Z  
 Navegador: Chromium headless (Web Audio real, WebGL por software)  
 Resultado: **12/12 aprobadas**
 
@@ -32,8 +32,8 @@ Resultado: **12/12 aprobadas**
   "errorEntradaVsDownbeatRealMax": "6.4ms",
   "enInicioDeFraseOSeccion": "22/23",
   "desfaseBeatDuranteMezclaMax": "0.31ms",
-  "muestrasSincronia": 448,
-  "errorTempoMax": "0.013 BPM"
+  "muestrasSincronia": 450,
+  "errorTempoMax": "0.012 BPM"
 }
 ```
 
@@ -44,7 +44,7 @@ Resultado: **12/12 aprobadas**
   "agregadas": 10,
   "total": 22,
   "mismaCancion": true,
-  "posicion": "8.1s → 17.0s",
+  "posicion": "8.0s → 17.7s",
   "silencioMax": "0.000s"
 }
 ```
@@ -55,8 +55,13 @@ Resultado: **12/12 aprobadas**
 {
   "segundosMedidos": "916",
   "silenciosMayores100ms": [],
-  "silencioMaxGlobal": "0.096s",
-  "huecoPorFalloInyectado": [],
+  "silencioMaxGlobal": "0.148s",
+  "huecoPorFalloInyectado": [
+    {
+      "at": 255.77,
+      "len": 0.148
+    }
+  ],
   "avisosDelMotor": 0
 }
 ```
@@ -78,16 +83,16 @@ Resultado: **12/12 aprobadas**
 {
   "muestras": 812,
   "modos": {
-    "dance": 245,
-    "mix": 495,
-    "celebrate": 72,
-    "wait": 19
+    "dance": 247,
+    "mix": 496,
+    "celebrate": 69,
+    "wait": 21
   },
   "intensidadMin": "0.49",
   "intensidadMax": "0.92",
-  "correlacionCabeceoBeat": "0.97",
-  "correlacionIntensidadGraves": "0.96",
-  "framesRenderizados": 17567
+  "correlacionCabeceoBeat": "0.95",
+  "correlacionIntensidadGraves": "0.97",
+  "framesRenderizados": 18083
 }
 ```
 
@@ -100,7 +105,7 @@ Resultado: **12/12 aprobadas**
   "cancionesSonadas": 24,
   "mezclas": 23,
   "buffersEnMemoria": 2,
-  "heapMB": 595,
+  "heapMB": 561,
   "ciclosCompletos": 1
 }
 ```
@@ -121,7 +126,9 @@ Resultado: **12/12 aprobadas**
     "playbackError",
     "recovered(pista preparada)"
   ],
-  "huecoDeAudio": []
+  "huecoDeAudio": [
+    "0.148s"
+  ]
 }
 ```
 
@@ -139,8 +146,8 @@ Resultado: **12/12 aprobadas**
   "marcadaNoDisponible": true,
   "conCORS": {
     "analizada": true,
-    "segundos": "8.9",
-    "avatarIntensidad": "0.82"
+    "segundos": "8.6",
+    "avatarIntensidad": "0.81"
   },
   "sinCORS": {
     "analizada": false,
@@ -188,7 +195,7 @@ Resultado: **12/12 aprobadas**
   "pausa": true,
   "pausaCongelada": true,
   "reanudar": true,
-  "siguienteSegundos": "11.0",
+  "siguienteSegundos": "11.2",
   "siguiente": true,
   "autoMixOffPlan": "fade",
   "detener": true,

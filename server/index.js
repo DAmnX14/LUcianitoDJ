@@ -1,4 +1,4 @@
-// Backend de DJ VIRTUAL IA (Node.js, sin dependencias externas)
+// Backend de DJ LUcianito (Node.js, sin dependencias externas)
 //  - Gestión de sesiones y preferencias del usuario
 //  - Biblioteca musical: caché de análisis por huella de archivo (re-cargar las mismas canciones es instantáneo)
 //  - Estadísticas de la fiesta
@@ -157,5 +157,5 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`DJ VIRTUAL IA backend en http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`DJ LUcianito backend en http://localhost:${PORT}`));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { clearTimeout(saveTimer); try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch { /* */ } process.exit(0); });

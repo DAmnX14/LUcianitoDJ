@@ -5,6 +5,7 @@ import NowPlaying from './components/NowPlaying.jsx';
 import Controls from './components/Controls.jsx';
 import TrackList, { UploadButton } from './components/TrackList.jsx';
 import RadioPanel from './components/RadioPanel.jsx';
+import YouTubePanel, { YouTubeStage, YouTubeNow } from './components/YouTubePanel.jsx';
 import { getSession, savePrefs, logStats } from './api.js';
 
 const DJScene = lazy(() => import('./components/DJScene.jsx'));
@@ -93,9 +94,10 @@ export default function App() {
   return (
     <div className="app" onClick={() => showSettings && setShowSettings(false)}>
       <header>
-        <div className="logo">🦖 DJ VIRTUAL <b>IA</b></div>
+        <div className="logo">🦖 DJ <b>LUcianito</b></div>
         <nav className="tabs">
           <button className={tab === 'local' ? 'on' : ''} onClick={() => setTab('local')} data-testid="tab-local">🎵 Mis canciones</button>
+          <button className={tab === 'youtube' ? 'on' : ''} onClick={() => setTab('youtube')} data-testid="tab-youtube">▶ YouTube</button>
           <button className={tab === 'radio' ? 'on' : ''} onClick={() => setTab('radio')} data-testid="tab-radio">📻 Radio online</button>
         </nav>
         <button className="gear" aria-label="Ajustes" onClick={(e) => { e.stopPropagation(); setShowSettings((v) => !v); }}>⚙</button>
@@ -108,16 +110,20 @@ export default function App() {
               <DJScene />
             </Suspense>
             <div className={'state-badge ' + s.mode}>
-              {s.sourceMode === 'radio' ? (s.radio.state === 'playing' ? '📻 EN VIVO' : 'RADIO') :
+              {s.sourceMode === 'youtube' ? (s.youtube.fade && !s.youtube.fade.waiting ? '🎚 FUNDIENDO' : '▶ YOUTUBE') :
+                s.sourceMode === 'radio' ? (s.radio.state === 'playing' ? '📻 EN VIVO' : 'RADIO') :
                 s.mode === 'playing' ? (s.mix && (s.mix.state === 'mixing' || s.mix.state === 'armed') ? '🎚 MEZCLANDO' : '🔥 MODO FIESTA') :
                 s.mode === 'paused' ? '⏸ PAUSA' : s.mode === 'waiting' ? '🔍 ANALIZANDO' : s.stats.tracksPlayed ? '😴 DESCANSANDO' : '🎧 ESPERANDO MÚSICA'}
             </div>
           </div>
-          <NowPlaying s={s} />
+          {s.sourceMode === 'youtube' ? <YouTubeNow s={s} /> : <NowPlaying s={s} />}
           <Controls s={s} onRadio={() => setTab('radio')} />
         </section>
         <aside className="side">
-          {tab === 'local' ? (
+          <YouTubeStage s={s} visible={tab === 'youtube' || s.sourceMode === 'youtube'} />
+          {tab === 'youtube' ? (
+            <YouTubePanel s={s} />
+          ) : tab === 'local' ? (
             <>
               <UploadButton big={!s.tracks.length} />
               {!s.tracks.length && (

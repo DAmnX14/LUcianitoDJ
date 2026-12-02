@@ -65,7 +65,7 @@ function Dino() {
     lightA: useRef(), lightB: useRef(), spot1: useRef(), spot2: useRef(), floorRing: useRef(), shirtLogo: useRef(),
   };
   const st = useRef({ w: { idle: 1, dance: 0, mix: 0, celebrate: 0, rest: 0, wait: 0 }, I: 0, blinkT: 2, blink: 0, lastBeat: 0, beatCount: 0 });
-  const logoTex = useMemo(() => textTexture('DJ IA', { fg: C.neon, font: 'bold 92px sans-serif' }), []);
+  const logoTex = useMemo(() => textTexture('LUcianito', { fg: C.neon, font: 'bold 50px sans-serif' }), []);
   const zTex = useMemo(() => textTexture('Z', { fg: '#c9b6ff', font: 'bold 110px sans-serif' }), []);
   const ledCount = 10;
 
