@@ -251,6 +251,7 @@ export class MixEngine {
     const wasPaused = this.mode === 'paused';
     this.mode = 'idle';
     this.transition = null;
+    this.visualMix = null;
     this.pending = null;
     this.skipRequested = false;
     this.recoverPending = false;
@@ -556,6 +557,15 @@ export class MixEngine {
     }
 
     this.transition = { plan, from: A, to: B, T0, Tb, endCtx, visualSwitch, mixEnd, track: B.track, fromTrack: A.track, mode: this.pending.mode };
+    // datos para la coreografía del avatar (se mantienen hasta terminar el festejo)
+    {
+      const swapT = plan.technique === 'blend' ? visualSwitch : plan.technique === 'echo' ? Tb : T0 + (mixEnd - T0) / 2;
+      const barB = b.barDur / (plan.rateB || 1);
+      this.visualMix = {
+        technique: plan.technique, from: A, to: B, T0, mixEnd, swapT, fromSide: this.decks.indexOf(A), toSide: this.decks.indexOf(B),
+        celebrateEnd: mixEnd + Math.max(2.5, Math.min(5, 2 * barB)),
+      };
+    }
     this.addLog('transitionStart', {
       technique: plan.technique, bars: plan.bars, T0: +T0.toFixed(3), mixEnd: +mixEnd.toFixed(3),
       from: A.track.name, to: B.track.name, rateB: +(plan.rateB || 1).toFixed(4),
@@ -779,28 +789,47 @@ export class MixEngine {
   /** Llamado en cada frame por el avatar: niveles reales del audio + fase de beat */
   getVisual() {
     const ctx = this.ctx;
-    const out = { mode: 'idle', beatPhase: 0, barPhase: 0, bpm: 0, intensity: 0, bass: 0, mixing: false, mixProgress: 0, celebrate: false, rateA: 1, rateB: 1, analyzed: true };
+    const out = {
+      mode: 'idle', beatPhase: 0, barPhase: 0, bpm: 0, beatInBar: 0, barIndex: 0, phrase: 0, intensity: 0, bass: 0, kick: 0, groove: 0,
+      section: 'main', build: 0, impact: 0, mixing: false, mixProgress: 0, cue: 0, technique: null, swap: 0, sinceSwap: 99,
+      celebrate: false, celebrateBeat: 0, fromSide: 0, toSide: 1, trackKey: '', rateA: 1, rateB: 1, analyzed: true,
+    };
+    const L = this.levels;
     if (this.sourceMode === 'youtube') {
-      // Sin acceso al audio de YouTube (iframe de otro origen): ritmo genérico, mezcla durante el fundido
+      // Sin acceso al audio de YouTube (iframe de otro origen): ritmo genérico, pero las animaciones
+      // de cambio de canción siguen el fundido real entre los dos reproductores.
       const y = this.yt;
       out.analyzed = false;
       const wall = performance.now() / 1000;
       if (y.state === 'playing') {
         out.mode = 'dance';
-        out.beatPhase = (wall / 0.5) % 1;
-        out.barPhase = (wall / 2) % 1;
-        out.bpm = 120;
-        out.intensity = 0.55;
-        if (y.fade?.start) { out.mode = 'mix'; out.mixing = true; out.mixProgress = y.fadeProgress || 0; }
-        else if (Date.now() < (y.celebrateUntil || 0)) { out.mode = 'celebrate'; out.celebrate = true; }
-        out.rateA = y.cur === 0 || y.fade?.start ? 1 : 0;
-        out.rateB = y.cur === 1 || y.fade?.start ? 1 : 0;
+        const beats = wall / 0.5;
+        Object.assign(out, { beatPhase: beats % 1, barPhase: (beats / 4) % 1, beatInBar: Math.floor(beats) % 4, barIndex: Math.floor(beats / 4), bpm: 120, intensity: 0.55, groove: 0.6 });
+        out.phrase = Math.floor(out.barIndex / 8);
+        out.trackKey = y.curItem?.key || '';
+        out.fromSide = y.cur || 0; out.toSide = 1 - out.fromSide;
+        const P = y.players?.[y.cur];
+        const d = P?.getDuration?.() || 0, ct = P?.getCurrentTime?.() || 0;
+        const fl = this.prefs.autoMix ? 8 : 1.5;
+        if (y.fade?.start) {
+          const p = y.fadeProgress || 0;
+          Object.assign(out, { mode: 'mix', mixing: true, mixProgress: p, technique: 'fade', fromSide: y.fade.from, toSide: y.fade.to });
+          const sw = (p - 0.5) * y.fade.dur;
+          out.sinceSwap = sw; out.swap = sw >= 0 ? Math.exp(-sw * 3) : 0;
+        } else if (Date.now() < (y.celebrateUntil || 0)) {
+          const since = 3.5 - ((y.celebrateUntil - Date.now()) / 1000);
+          Object.assign(out, { mode: 'celebrate', celebrate: true, celebrateBeat: since / 0.5 });
+        } else if (d > 0 && d - ct < fl + 4) out.cue = Math.max(0, Math.min(1, 1 - (d - ct - fl) / 4));
       } else out.mode = y.state === 'loading' ? 'wait' : 'rest';
-      this.levels.intensity = out.intensity;
+      L.intensity = out.intensity;
       return out;
     }
     if (!ctx) return out;
     const t = ctx.currentTime;
+    // Lo que se oye ahora fue programado hace "latencia de salida" segundos: el baile se compensa
+    // para coincidir con el sonido real (importante con parlantes Bluetooth).
+    const lat = Math.max(0, Math.min(0.5, (ctx.outputLatency || 0) + (ctx.baseLatency || 0)));
+    const tv = t - lat;
     // niveles medidos sobre la salida real
     let bass = 0, rms = 0;
     if (this.analyser && ctx.state === 'running') {
@@ -814,11 +843,17 @@ export class MixEngine {
       for (let i = 0; i < this.timeBuf.length; i += 2) s += this.timeBuf[i] * this.timeBuf[i];
       rms = Math.sqrt(s / (this.timeBuf.length / 2)) / Math.max(0.05, this.prefs.volume ** 2);
     }
-    const L = this.levels;
+    // golpe de bombo real: subida brusca de graves (envolvente que decae)
+    const flux = Math.max(0, bass - (L.bassPrev ?? bass));
+    L.bassPrev = bass;
+    L.kick = Math.max((L.kick || 0) * 0.86, Math.min(1, flux * 6));
     L.bass += (bass - L.bass) * 0.35;
+    L.bassSlow = (L.bassSlow ?? 0) + (bass - (L.bassSlow ?? 0)) * 0.03;
     L.rms += (rms - L.rms) * 0.2;
     const loud = Math.max(0, Math.min(1, (20 * Math.log10(L.rms + 1e-6) + 36) / 28));
     out.bass = L.bass;
+    out.kick = L.kick;
+    out.groove = Math.max(0, Math.min(1, (L.bassSlow - 0.12) / 0.4)); // ¿hay bombo/bajo sonando?
 
     if (this.sourceMode === 'radio') {
       const playing = this.radioState.state === 'playing';
@@ -828,36 +863,85 @@ export class MixEngine {
       if (!playing && !this.hasPlayed && this.radioState.state === 'stopped') out.mode = 'idle';
       if (playing && out.analyzed) {
         this.liveBeat.feed(t, bass);
-        Object.assign(out, this.liveBeat.info(t));
+        const li = this.liveBeat.info(tv);
+        Object.assign(out, li);
+        const beats = (tv - this.liveBeat.phaseT) / this.liveBeat.period;
+        out.beatInBar = ((Math.floor(beats) % 4) + 4) % 4;
+        out.barIndex = Math.floor(beats / 4);
         out.intensity = Math.min(1, 0.25 + 0.75 * loud);
       } else if (playing) {
         // emisora sin acceso a las muestras (sin CORS): ritmo genérico moderado, señalado en la interfaz
-        const bp = 0.5;
-        out.beatPhase = (t / bp) % 1; out.barPhase = (t / (bp * 4)) % 1; out.bpm = 120; out.intensity = 0.5;
+        const beats = t / 0.5;
+        Object.assign(out, { beatPhase: beats % 1, barPhase: (beats / 4) % 1, beatInBar: Math.floor(beats) % 4, barIndex: Math.floor(beats / 4), bpm: 120, intensity: 0.5, groove: 0.6 });
       }
+      out.phrase = Math.floor(out.barIndex / 8);
+      out.trackKey = this.radio?.station?.id || 'radio';
       L.intensity = out.intensity;
       return out;
     }
 
     if (this.mode === 'idle') { out.mode = this.hasPlayed ? 'rest' : 'idle'; return out; }
     if (this.mode === 'paused') { out.mode = 'rest'; return out; }
-    if (this.mode === 'waiting' || !this.curDeck.playing) { out.mode = 'wait'; return out; }
     const tr = this.transition;
-    const deck = tr && t >= tr.visualSwitch ? tr.to : this.curDeck;
-    const bi = deck.beatInfo(t) || this.curDeck.beatInfo(t);
-    if (bi) Object.assign(out, { beatPhase: bi.beatPhase, barPhase: bi.barPhase, bpm: bi.bpm, beatInBar: bi.beatInBar });
-    const energyA = deck.analysis?.energy ?? 0.5;
+    const vm = this.visualMix;
+    // (al final de una mezcla el deck saliente ya paró unos ms antes de intercambiarse: no es una espera)
+    if (this.mode === 'waiting' || (!this.curDeck.playing && !(tr && tr.to.playing))) { out.mode = 'wait'; return out; }
+    const deck = vm && vm.to.playing && tv >= vm.swapT ? vm.to : (vm && vm.from.playing && tv < vm.swapT ? vm.from : this.curDeck);
+    const bi = deck.beatInfo(tv) || this.curDeck.beatInfo(t);
+    const a = deck.analysis;
+    if (bi) {
+      Object.assign(out, { beatPhase: bi.beatPhase, barPhase: bi.barPhase, bpm: bi.bpm, beatInBar: bi.beatInBar, barIndex: bi.barIndex });
+      out.phrase = Math.floor((bi.barIndex - (a?.phraseOffset || 0)) / 8);
+      // sección de la canción según la energía analizada por compás
+      const E = a?.barEnergy;
+      if (E && E.length) {
+        const j = Math.max(0, Math.min(E.length - 1, bi.barIndex));
+        const main = a.mainLevel;
+        const rel = E[j] - main;
+        if (rel < -4) out.section = 'break';
+        // subida: dentro de un tramo flojo y la energía salta en los próximos 1-4 compases
+        for (let k = 1; k <= 4 && j + k < E.length; k++) {
+          if (E[j + k] - E[j] >= 4 && E[j + k] >= main - 2) {
+            out.section = 'build';
+            out.build = Math.max(0, Math.min(1, 1 - (k - bi.barPhase) / 4));
+            break;
+          }
+        }
+        // impacto: primer beat del compás donde entra el "drop"
+        if (j > 0 && E[j] - E[j - 1] >= 4 && rel >= -2) out.impact = Math.max(0, 1 - bi.barPhase * 4);
+      }
+    }
+    out.trackKey = deck.track?.id || '';
+    const energyA = a?.energy ?? 0.5;
     // intensidad = sonoridad real medida + golpe de graves + carácter de la pista
     out.intensity = Math.max(0, Math.min(1, 0.55 * loud + 0.3 * Math.min(1, L.bass * 1.4) + 0.15 * energyA));
     L.intensity = out.intensity;
     out.mode = 'dance';
-    if (tr && t >= tr.T0 - 0.5 && t <= tr.mixEnd) {
-      out.mixing = true;
-      out.mode = 'mix';
-      out.mixProgress = Math.max(0, Math.min(1, (t - tr.T0) / Math.max(0.1, tr.mixEnd - tr.T0)));
-    } else if (t < this.celebrateUntil) {
-      out.celebrate = true;
-      out.mode = 'celebrate';
+    out.fromSide = this.cur;
+    out.toSide = 1 - this.cur;
+    // anticipación: el DJ se pone el auricular y prepara el otro plato antes de mezclar
+    const startAt = vm ? vm.T0 : this.pending && !this.pending.executed && this.pending.plan ? this.pending.startCtx : null;
+    if (startAt != null && a && tv < startAt) {
+      const lead = Math.min(5, Math.max(1.5, 2 * a.barDur / (bi?.rate || 1)));
+      out.cue = Math.max(0, Math.min(1, 1 - (startAt - tv) / lead));
+      out.technique = vm ? vm.technique : this.pending.plan.technique;
+    }
+    if (vm) {
+      // después de la mezcla, el plato "actual" pasa a ser el que entró
+      if (tv > vm.mixEnd) { out.fromSide = vm.toSide; out.toSide = vm.fromSide; } else { out.fromSide = vm.fromSide; out.toSide = vm.toSide; }
+      out.technique = vm.technique;
+      out.sinceSwap = tv - vm.swapT;
+      out.swap = out.sinceSwap >= 0 ? Math.exp(-out.sinceSwap * 3) : 0;
+      if (tv >= vm.T0 && tv <= vm.mixEnd) {
+        out.mixing = true;
+        out.mode = 'mix';
+        out.cue = 0;
+        out.mixProgress = Math.max(0, Math.min(1, (tv - vm.T0) / Math.max(0.1, vm.mixEnd - vm.T0)));
+      } else if (tv > vm.mixEnd && tv < vm.celebrateEnd) {
+        out.celebrate = true;
+        out.mode = 'celebrate';
+        out.celebrateBeat = (tv - vm.mixEnd) / Math.max(0.25, 60 / (out.bpm || 120));
+      } else if (tv >= vm.celebrateEnd && !tr) this.visualMix = null;
     }
     out.rateA = this.decks[0].playing ? this.decks[0].rateAt(t) : 0;
     out.rateB = this.decks[1].playing ? this.decks[1].rateAt(t) : 0;

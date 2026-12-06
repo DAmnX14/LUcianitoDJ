@@ -1,6 +1,6 @@
 # Informe de pruebas – DJ LUcianito
 
-Fecha: 2026-12-02T06:39:15.948Z  
+Fecha: 2026-12-06T08:20:36.911Z  
 Navegador: Chromium headless (Web Audio real, WebGL por software)  
 Resultado: **12/12 aprobadas**
 
@@ -12,7 +12,7 @@ Resultado: **12/12 aprobadas**
   "sonaron": 19,
   "nota": "una pista se omite a propósito por el fallo de decodificación inyectado (prueba 8)",
   "noSonaron": [
-    "04_pista.mp3"
+    "17 Neón Club - Espejo.wav"
   ]
 }
 ```
@@ -24,16 +24,16 @@ Resultado: **12/12 aprobadas**
   "mezclas": 24,
   "mismaPistaConsigoMisma": 0,
   "tecnicas": {
-    "blend": 18,
+    "blend": 19,
     "fade": 1,
-    "echo": 5
+    "echo": 4
   },
-  "errorSalidaVsDownbeatRealMax": "3.7ms",
+  "errorSalidaVsDownbeatRealMax": "3.8ms",
   "errorEntradaVsDownbeatRealMax": "6.4ms",
   "enInicioDeFraseOSeccion": "22/23",
   "desfaseBeatDuranteMezclaMax": "0.31ms",
-  "muestrasSincronia": 450,
-  "errorTempoMax": "0.012 BPM"
+  "muestrasSincronia": 473,
+  "errorTempoMax": "0.010 BPM"
 }
 ```
 
@@ -44,7 +44,7 @@ Resultado: **12/12 aprobadas**
   "agregadas": 10,
   "total": 22,
   "mismaCancion": true,
-  "posicion": "8.0s → 17.7s",
+  "posicion": "7.9s → 16.6s",
   "silencioMax": "0.000s"
 }
 ```
@@ -55,11 +55,11 @@ Resultado: **12/12 aprobadas**
 {
   "segundosMedidos": "916",
   "silenciosMayores100ms": [],
-  "silencioMaxGlobal": "0.148s",
+  "silencioMaxGlobal": "0.113s",
   "huecoPorFalloInyectado": [
     {
-      "at": 255.77,
-      "len": 0.148
+      "at": 257.7,
+      "len": 0.113
     }
   ],
   "avisosDelMotor": 0
@@ -81,18 +81,28 @@ Resultado: **12/12 aprobadas**
 
 ```json
 {
-  "muestras": 812,
+  "muestras": 852,
   "modos": {
-    "dance": 247,
-    "mix": 496,
-    "celebrate": 69,
-    "wait": 21
+    "dance": 260,
+    "mix": 511,
+    "celebrate": 81
   },
-  "intensidadMin": "0.49",
+  "intensidadMin": "0.50",
   "intensidadMax": "0.92",
-  "correlacionCabeceoBeat": "0.95",
-  "correlacionIntensidadGraves": "0.97",
-  "framesRenderizados": 18083
+  "correlacionCabeceoBeat": "0.73",
+  "correlacionIntensidadGraves": "0.96",
+  "framesRenderizados": 25541,
+  "pasosDeBaile": [
+    "sway",
+    "bounce",
+    "pump",
+    "build",
+    "dembow"
+  ],
+  "mezclas": 23,
+  "preEscuchas": 24,
+  "festejosConConfeti": 23,
+  "recorridoCrossfader": "0.36"
 }
 ```
 
@@ -105,7 +115,7 @@ Resultado: **12/12 aprobadas**
   "cancionesSonadas": 24,
   "mezclas": 23,
   "buffersEnMemoria": 2,
-  "heapMB": 561,
+  "heapMB": 242,
   "ciclosCompletos": 1
 }
 ```
@@ -119,7 +129,7 @@ Resultado: **12/12 aprobadas**
     "91 Pista Corrupta.wav: formato no soportado o archivo dañado"
   ],
   "falloDecodificacionInyectado": [
-    "04_pista.mp3"
+    "17 Neón Club - Espejo.wav"
   ],
   "corteInesperado": "20 Neón Club - Último Tema.wav",
   "recuperaciones": [
@@ -127,7 +137,7 @@ Resultado: **12/12 aprobadas**
     "recovered(pista preparada)"
   ],
   "huecoDeAudio": [
-    "0.148s"
+    "0.113s"
   ]
 }
 ```
@@ -147,11 +157,11 @@ Resultado: **12/12 aprobadas**
   "conCORS": {
     "analizada": true,
     "segundos": "8.6",
-    "avatarIntensidad": "0.81"
+    "avatarIntensidad": "0.79"
   },
   "sinCORS": {
     "analizada": false,
-    "segundos": "2.1"
+    "segundos": "2.0"
   },
   "directorioCaido": "No se pudo conectar con el directorio de radios (Failed to fetch) Reintentar"
 }
@@ -195,7 +205,7 @@ Resultado: **12/12 aprobadas**
   "pausa": true,
   "pausaCongelada": true,
   "reanudar": true,
-  "siguienteSegundos": "11.2",
+  "siguienteSegundos": "10.9",
   "siguiente": true,
   "autoMixOffPlan": "fade",
   "detener": true,

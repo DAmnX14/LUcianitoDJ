@@ -149,7 +149,7 @@ try {
   while (Date.now() < endAt) {
     await sleep(1000);
     const st = await state(page);
-    if (st.av) avatarSamples.push({ mode: st.av.mode, I: st.av.intensity, nod: st.av.nod, frames: st.av.frames, beat: st.av.beatPhase, bass: st.av.bass });
+    if (st.av) avatarSamples.push({ mode: st.av.mode, I: st.av.intensity, nod: st.av.nod, frames: st.av.frames, beat: st.av.beatPhase, bass: st.av.bass, fader: st.av.fader, cues: st.av.cues, bursts: st.av.bursts, moves: st.av.moves, transitions: st.stats.transitions });
     const sp = await syncProbe(page);
     if (sp) syncSamples.push(sp);
     if (st.mix === 'mixing' && shot < 2) { await page.screenshot({ path: path.join(OUTDIR, `mezcla-${++shot}.png`) }); }
@@ -241,16 +241,24 @@ try {
   const mean = (x) => x.reduce((p, c) => p + c, 0) / Math.max(1, x.length);
   const sd = (x) => Math.sqrt(mean(x.map((v) => (v - mean(x)) ** 2)));
   const modes = avatarSamples.reduce((a, s) => ((a[s.mode] = (a[s.mode] || 0) + 1), a), {});
-  // fase del baile vs fase de beat: el cabeceo debe correlacionar con (1-cos(2π·beat))/2
+  // fase del baile vs fase de beat: la cabeza baja en cada golpe (máximo justo en el beat, sube durante el beat)
   const pureDance = dance.filter((a) => a.mode === 'dance');
-  const corrX = pureDance.map((a) => 0.5 - 0.5 * Math.cos(2 * Math.PI * a.beat));
+  const pulse = (b, at = 0.14) => { b = ((b % 1) + 1) % 1; if (b < 1 - at) { const x = 1 - b / (1 - at); return x * x; } const y = (b - (1 - at)) / at; return y * y * (3 - 2 * y); };
+  const corrX = pureDance.map((a) => pulse(a.beat));
   const nodsD = pureDance.map((a) => a.nod);
   const corr = (() => { const mx = mean(corrX), my = mean(nodsD); let n = 0, dx = 0, dy = 0; for (let i = 0; i < nodsD.length; i++) { n += (corrX[i] - mx) * (nodsD[i] - my); dx += (corrX[i] - mx) ** 2; dy += (nodsD[i] - my) ** 2; } return n / Math.sqrt(dx * dy + 1e-12); })();
   const framesProgress = avatarSamples.at(-1).frames - avatarSamples[0].frames;
   // ¿la intensidad sigue a los graves reales?
   const corrIB = (() => { const b = dance.map((a) => a.bass); const mx = mean(Is), my = mean(b); let n = 0, dx = 0, dy = 0; for (let i = 0; i < b.length; i++) { n += (Is[i] - mx) * (b[i] - my); dx += (Is[i] - mx) ** 2; dy += (b[i] - my) ** 2; } return n / Math.sqrt(dx * dy + 1e-12); })();
-  record(6, 'El avatar responde al ritmo', dance.length > 30 && sd(nods) > 0.03 && corr > 0.5 && framesProgress > 100 && (Math.max(...Is) - Math.min(...Is)) > 0.15 && corrIB > 0.3,
-    { muestras: dance.length, modos: modes, intensidadMin: Math.min(...Is).toFixed(2), intensidadMax: Math.max(...Is).toFixed(2), correlacionCabeceoBeat: corr.toFixed(2), correlacionIntensidadGraves: corrIB.toFixed(2), framesRenderizados: framesProgress });
+  // animaciones de cambio de canción: auricular antes de mezclar, crossfader que viaja de un lado al otro, festejo con confeti
+  const lastAv = avatarSamples.at(-1), firstAv = avatarSamples[0];
+  const trDone = lastAv.transitions - firstAv.transitions;
+  const faders = avatarSamples.filter((a) => a.mode === 'mix').map((a) => a.fader);
+  const faderTravel = faders.length ? Math.max(...faders) - Math.min(...faders) : 0;
+  const animOk = (lastAv.cues - firstAv.cues) >= trDone * 0.8 && (lastAv.bursts - firstAv.bursts) >= trDone * 0.8 && faderTravel > 0.2 && (modes.mix || 0) > 0 && (modes.celebrate || 0) > 0;
+  record(6, 'El avatar responde al ritmo', dance.length > 30 && sd(nods) > 0.03 && corr > 0.5 && framesProgress > 100 && (Math.max(...Is) - Math.min(...Is)) > 0.15 && corrIB > 0.3 && animOk,
+    { muestras: dance.length, modos: modes, intensidadMin: Math.min(...Is).toFixed(2), intensidadMax: Math.max(...Is).toFixed(2), correlacionCabeceoBeat: corr.toFixed(2), correlacionIntensidadGraves: corrIB.toFixed(2), framesRenderizados: framesProgress,
+      pasosDeBaile: lastAv.moves, mezclas: trDone, preEscuchas: lastAv.cues - firstAv.cues, festejosConConfeti: lastAv.bursts - firstAv.bursts, recorridoCrossfader: faderTravel.toFixed(2) });
 
   // --- PRUEBA 7: sesión prolongada
   const heapGrowth = fin.heap && avatarSamples.length ? fin.heap : null;
